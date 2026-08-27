@@ -1,6 +1,7 @@
 import { ReactiveCache } from '/imports/reactiveCache';
 import { TAPi18n } from '/imports/i18n';
-import Papa from 'papaparse';
+// papaparse is loaded on demand from the CSV import/export handlers, so it
+// stays out of the first-load bundle.
 
 const RULES_FORMAT = 'wekan-rules-1.0.0';
 const STRIP_FIELDS = ['_id', 'boardId', 'createdAt', 'modifiedAt', 'updatedAt'];
@@ -85,7 +86,8 @@ function download(filename, text, mime) {
 }
 
 // --- CSV (round-trippable) --------------------------------------------------
-function rulesToCsv(rulesArray) {
+async function rulesToCsv(rulesArray) {
+  const { default: Papa } = await import('papaparse');
   const rows = rulesArray.map(entry => {
     const { activityType, ...triggerFields } = entry.trigger || {};
     const { actionType, ...actionFields } = entry.action || {};
@@ -102,7 +104,8 @@ function rulesToCsv(rulesArray) {
   });
 }
 
-function csvToRules(text) {
+async function csvToRules(text) {
+  const { default: Papa } = await import('papaparse');
   const parsed = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
   return (parsed.data || [])
     .map(row => {
@@ -290,9 +293,9 @@ Template.rulesImportExportPopup.events({
     const data = { _format: RULES_FORMAT, boardId, rules: collectBoardRules(boardId) };
     download('wekan-rules.json', JSON.stringify(data, null, 2), 'application/json');
   },
-  'click .js-rules-export-csv'() {
+  async 'click .js-rules-export-csv'() {
     const boardId = Session.get('currentBoard');
-    download('wekan-rules.csv', rulesToCsv(collectBoardRules(boardId)), 'text/csv');
+    download('wekan-rules.csv', await rulesToCsv(collectBoardRules(boardId)), 'text/csv');
   },
   'click .js-rules-import-json'(event, tpl) {
     const text = tpl.find('.js-rules-import-text').value;
@@ -304,10 +307,10 @@ Template.rulesImportExportPopup.events({
       tpl.message.set(String(e.message || e));
     }
   },
-  'click .js-rules-import-csv'(event, tpl) {
+  async 'click .js-rules-import-csv'(event, tpl) {
     const text = tpl.find('.js-rules-import-text').value;
     try {
-      reportImport(tpl, importRules(csvToRules(text), targetBoardId(tpl)));
+      reportImport(tpl, importRules(await csvToRules(text), targetBoardId(tpl)));
     } catch (e) {
       tpl.message.set(String(e.message || e));
     }

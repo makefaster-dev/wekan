@@ -2,7 +2,6 @@ import DOMPurify from 'dompurify';
 import MarkdownIt from 'markdown-it';
 import * as markdownItEmoji from 'markdown-it-emoji';
 import markdownItMath from 'markdown-it-math/no-default-renderer';
-import temml from 'temml';
 import { getSecureDOMPurifyConfig } from './secureDOMPurify';
 import { Blaze } from 'meteor/blaze';
 import { HTML } from 'meteor/htmljs';
@@ -142,9 +141,42 @@ if (emojiPlugin) {
 // ourselves, instead of the `markdown-it-math/temml` entrypoint, to avoid a
 // top-level `await import("temml")` that the Meteor/rspack bundler dislikes.
 // Docs: https://github.com/wekan/wekan/blob/main/docs/Features/LaTeX.md
+//
+// Temml itself is loaded ON DEMAND with a runtime dynamic import: it is one of
+// the largest libraries on the first-load bundle, and math only matters on the
+// (rare) content that actually contains a formula. The first render of such
+// content shows the raw TeX source and triggers the import; `mathEngineReady`
+// is a reactive flag the markdown template helper depends on, so every
+// rendered markdown block re-renders once the engine arrives and the formula
+// snaps into MathML. Content without math never pays for the download.
+let temmlEngine = null;
+let temmlRequested = false;
+const mathEngineReady = new ReactiveVar(false);
+Markdown.mathEngineReady = mathEngineReady;
+
+function requestMathEngine() {
+  if (temmlRequested) return;
+  temmlRequested = true;
+  import('temml').then((m) => {
+    temmlEngine = m.default || m;
+    mathEngineReady.set(true);
+  }).catch((e) => {
+    // Allow a retry on the next math render if the chunk failed to load.
+    temmlRequested = false;
+    // eslint-disable-next-line no-console
+    console.error('[markdown] loading the math renderer failed:', e && e.message);
+  });
+}
+
 const renderMath = (src, displayMode) => {
+  if (!temmlEngine) {
+    requestMathEngine();
+    // Engine not here yet: show the raw TeX source; the reactive flag above
+    // re-renders this content as soon as the engine has loaded.
+    return src;
+  }
   try {
-    return temml.renderToString(src, { throwOnError: false, errorColor: '#cc0000', displayMode });
+    return temmlEngine.renderToString(src, { throwOnError: false, errorColor: '#cc0000', displayMode });
   } catch (e) {
     // Never let one malformed formula break the whole markdown render.
     return src;
@@ -316,6 +348,9 @@ Markdown.use(function(md) {
 //});
 
 Blaze.Template.registerHelper('markdown', new Template('markdown', function () {
+  // Re-render markdown once the lazily-imported math engine arrives, so a
+  // formula first shown as raw TeX snaps into MathML (see renderMath above).
+  Markdown.mathEngineReady.get();
   const self = this;
   let text = '';
   if (self.templateContentBlock) {

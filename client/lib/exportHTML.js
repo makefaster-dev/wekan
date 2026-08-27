@@ -1,5 +1,3 @@
-const JSZip = require('jszip');
-
 window.ExportHtml = Popup => {
   const saveAs = function(blob, filename) {
     const dl = document.createElement('a');
@@ -636,6 +634,9 @@ body { font-family: sans-serif !important; }
   };
 
   return async () => {
+    // Loaded on demand: the ZIP library is only needed when a board is
+    // actually exported, so it stays out of the first-load bundle.
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     const boardSlug = getBoardSlug();
     const boardTitle = sanitizeFilename(getBoardTitle());
