@@ -99,6 +99,7 @@ import '/models/importZip';
 import '/models/server/ExporterExcelCard';
 import '/models/server/ExporterExcel';
 import '/models/server/metrics';
+import '/server/lib/precompressedStaticAssets';
 import '/server/lib/speedMiddleware';
 import '/server/lib/cpuMonitor';
 import '/server/lib/selfChecks';
