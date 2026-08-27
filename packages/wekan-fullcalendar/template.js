@@ -1,17 +1,63 @@
 import { Template } from 'meteor/templating';
+import { ReactiveVar } from 'meteor/reactive-var';
 
-const FullCalendarCore = require('@fullcalendar/core/main.cjs.js');
-const FullCalendarDayGrid = require('@fullcalendar/daygrid/main.cjs.js');
-const FullCalendarInteraction = require('@fullcalendar/interaction/main.cjs.js');
-const FullCalendarList = require('@fullcalendar/list/main.cjs.js');
-const FullCalendarTimeGrid = require('@fullcalendar/timegrid/main.cjs.js');
-const FullCalendarLocalesAll = require('@fullcalendar/core/locales-all.js');
+// The calendar engine is loaded ON DEMAND the first time a calendar template
+// actually renders: it is one of the largest libraries in the client bundle
+// and only the calendar board view needs it, so it must not ride on the
+// first-load critical path. `calendarEngineReady` re-runs the render autorun
+// below once the modules have arrived.
+let calendarModules = null;
+let calendarLoading = null;
+const calendarEngineReady = new ReactiveVar(false);
+
+function loadCalendarEngine() {
+  if (!calendarLoading) {
+    calendarLoading = Promise.all([
+      import('@fullcalendar/core/main.cjs.js'),
+      import('@fullcalendar/daygrid/main.cjs.js'),
+      import('@fullcalendar/interaction/main.cjs.js'),
+      import('@fullcalendar/list/main.cjs.js'),
+      import('@fullcalendar/timegrid/main.cjs.js'),
+      import('@fullcalendar/core/locales-all.js'),
+    ]).then(([core, dayGrid, interaction, list, timeGrid, localesAll]) => {
+      calendarModules = {
+        Core: core,
+        DayGrid: dayGrid,
+        Interaction: interaction,
+        List: list,
+        TimeGrid: timeGrid,
+        LocalesAll: localesAll,
+      };
+      calendarEngineReady.set(true);
+    }).catch((e) => {
+      // Allow a retry on the next render if the chunks failed to load.
+      calendarLoading = null;
+      // eslint-disable-next-line no-console
+      console.error('[fullcalendar] loading the calendar engine failed:', e && e.message);
+    });
+  }
+  return calendarLoading;
+}
 
 Template.fullcalendar.onRendered(function () {
   const instance = this;
   const container = this.find('div');
 
   this.autorunHandle = this.autorun(() => {
+    // Reactive dependency: re-run once the lazily-imported engine arrives.
+    calendarEngineReady.get();
+    if (!calendarModules) {
+      loadCalendarEngine();
+      return;
+    }
+    const {
+      Core: FullCalendarCore,
+      DayGrid: FullCalendarDayGrid,
+      Interaction: FullCalendarInteraction,
+      List: FullCalendarList,
+      TimeGrid: FullCalendarTimeGrid,
+      LocalesAll: FullCalendarLocalesAll,
+    } = calendarModules;
     const data = Template.currentData() || {};
     let preservedViewType = null;
     let preservedDate = null;
