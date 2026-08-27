@@ -21,6 +21,7 @@
 import { Meteor } from 'meteor/meteor';
 import { WebAppInternals } from 'meteor/webapp';
 import Settings from '/models/settings';
+import fs from 'fs';
 
 const SETTINGS_TTL_MS = 30 * 1000;
 
@@ -68,15 +69,40 @@ function logoPath() {
   }
 }
 
+// The default logo inlined as a data URI, so painting the page's largest
+// element needs no extra request: together with the inlined stylesheet the
+// document alone carries everything first paint needs. Falls back to the
+// URL when the file cannot be found.
+let inlineLogoSrc = null;
+
+function loadInlineLogo() {
+  try {
+    const byArch = WebAppInternals.staticFilesByArch || {};
+    for (const arch of Object.keys(byArch)) {
+      const item = byArch[arch]['/wekan-logo.svg'];
+      if (item && item.absolutePath) {
+        const svg = fs.readFileSync(item.absolutePath);
+        inlineLogoSrc = `data:image/svg+xml;base64,${svg.toString('base64')}`;
+        return;
+      }
+    }
+  } catch (e) {
+    inlineLogoSrc = null;
+  }
+}
+
 Meteor.startup(() => {
   refreshLogoSettings();
+  loadInlineLogo();
 
   WebAppInternals.registerBoilerplateDataCallback('wekan-boot-shell', (request, data) => {
     try {
       if (Date.now() - cachedAt > SETTINGS_TTL_MS) refreshLogoSettings();
       if (cached.hideLogo) return false;
       if (hasLoginCookie(request)) return false;
-      const src = cached.customLogoUrl ? escapeAttribute(cached.customLogoUrl) : logoPath();
+      const src = cached.customLogoUrl
+        ? escapeAttribute(cached.customLogoUrl)
+        : (inlineLogoSrc || logoPath());
       // Same geometry as the logo the sign-in layout renders (300px wide,
       // horizontally centered, 76px from the top); absolutely positioned so
       // removing it cannot shift layout.

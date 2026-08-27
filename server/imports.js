@@ -101,6 +101,7 @@ import '/models/server/ExporterExcel';
 import '/models/server/metrics';
 import '/server/lib/bootShell';
 import '/server/lib/htmlCacheControl';
+import '/server/lib/inlineStylesheet';
 import '/server/lib/precompressedStaticAssets';
 import '/server/lib/staticImageFreshness';
 import '/server/lib/speedMiddleware';
