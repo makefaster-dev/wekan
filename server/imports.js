@@ -102,6 +102,7 @@ import '/models/server/metrics';
 import '/server/lib/bootShell';
 import '/server/lib/htmlCacheControl';
 import '/server/lib/precompressedStaticAssets';
+import '/server/lib/staticImageFreshness';
 import '/server/lib/speedMiddleware';
 import '/server/lib/cpuMonitor';
 import '/server/lib/selfChecks';
