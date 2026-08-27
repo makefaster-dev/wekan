@@ -15,7 +15,7 @@ Npm.depends({
 
 Package.onUse(function(api) {
   api.versionsFrom(['2.16', '3.0']);
-  api.use(['ecmascript', 'templating', 'tracker'], 'client');
+  api.use(['ecmascript', 'templating', 'tracker', 'reactive-var'], 'client');
   api.addFiles(
     [
       '.npm/package/node_modules/@fullcalendar/common/main.min.css',

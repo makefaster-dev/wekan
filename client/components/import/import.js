@@ -19,7 +19,8 @@ import { pruneImportDocument } from '/models/lib/importParts';
 import { TAPi18n } from '/imports/i18n';
 import TrelloImportJobs from '/models/trelloImportJobs';
 
-const Papa = require('papaparse');
+// papaparse is loaded on demand from the CSV branch of the importer, so it
+// stays out of the first-load bundle.
 
 // Helper to find the closest ancestor template instance by name
 function findParentTemplateInstance(childTemplateInstance, parentTemplateName) {
@@ -218,6 +219,7 @@ Template.import.onCreated(function () {
     if (dataSource === 'csv') {
       const input = this.find('.js-import-json').value;
       const csv = input.indexOf('\t') > 0 ? input.replace(/(\t)/g, ',') : input;
+      const { default: Papa } = await import('papaparse');
       const ret = Papa.parse(csv);
       if (ret && ret.data && ret.data.length) this.importedData.set(ret.data);
       else throw new Meteor.Error('error-csv-schema');
