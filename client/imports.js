@@ -46,6 +46,7 @@ import '/client/lib/attachmentMigrationManager';
 import '/client/lib/autofocus';
 import '/client/lib/boardConverter';
 import '/client/lib/boardMultiSelection';
+import '/client/lib/bootShellRemoval';
 import '/client/lib/cardSearch';
 import '/client/lib/cssEvents';
 import '/client/lib/currentCard';
